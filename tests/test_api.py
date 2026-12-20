@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from ai_template.api import app
+from churn.api import app
 
 client = TestClient(app)
 

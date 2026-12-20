@@ -1,10 +1,10 @@
-# ai-template
+# p1-churn-mlops
 
 ## Problem
 A reusable engineering template so every project starts with uv, ruff, pytest, Docker and CI already set up.
 
 ## Architecture
-FastAPI app (`src/ai_template/api.py`) → tests (pytest) → Docker image → GitHub Actions CI.
+FastAPI app (`src/churn/api.py`) → tests (pytest) → Docker image → GitHub Actions CI.
 
 ## Results
 | Check | Status |
