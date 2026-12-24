@@ -18,4 +18,4 @@ RUN useradd -m appuser
 USER appuser
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"
-CMD ["uvicorn", "ai_template.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "churn.api:app", "--host", "0.0.0.0", "--port", "8000"]
