@@ -48,3 +48,6 @@ select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff.lint.pep8-naming]
+extend-ignore-names = ["X", "X_*"]  # ML convention: X = feature matrix
