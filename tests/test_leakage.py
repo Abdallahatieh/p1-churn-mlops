@@ -24,3 +24,8 @@ def test_shuffled_labels_give_chance_auc():
 
 def test_no_id_column():
     assert "customerID" not in load().columns
+
+
+def test_blank_total_charges_become_nan():
+    df = load()
+    assert df["TotalCharges"].isna().sum() == (df["tenure"] == 0).sum()
