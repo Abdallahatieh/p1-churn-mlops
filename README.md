@@ -1,5 +1,11 @@
 # p1-churn-mlops
 
+[![CI](https://github.com/Abdallahatieh/p1-churn-mlops/actions/workflows/ci.yml/badge.svg)](https://github.com/Abdallahatieh/p1-churn-mlops/actions/workflows/ci.yml)
+
+Churn prediction service: calibrated LightGBM with a cost-based threshold, tracked in
+MLflow and served by FastAPI in Docker. **Test PR-AUC 0.662 (95% CI 0.61–0.71) vs 0.265
+baseline; the cost threshold cuts expected loss by 79%.**
+
 ## Problem
 Predict which telecom customers will cancel (churn), so the business can offer a retention
 discount before they leave. Missing a churner costs about 12 months of revenue (KWD 240);
@@ -9,6 +15,21 @@ Data: IBM Telco Customer Churn (Kaggle `blastchar/telco-customer-churn`), 7,043 
 21 columns, 26.5% churn.
 
 ## Architecture
+```mermaid
+flowchart LR
+    A[Kaggle CSV] --> B[data.py<br/>clean + frozen split]
+    B --> C[train.parquet]
+    B --> D[test.parquet<br/>used once]
+    C --> E[train.py / tune.py<br/>5-fold CV + Optuna]
+    E --> F[(MLflow<br/>experiments)]
+    C --> G[evaluate.py<br/>calibration, cost threshold,<br/>bootstrap CI, SHAP, slices]
+    D --> H[final_test.py]
+    G --> I[register.py<br/>churn@champion]
+    I --> F
+    F --> J[export.py<br/>models/champion + serving.json]
+    J --> K[FastAPI /predict<br/>in Docker Compose]
+```
+
 `data.py` (load, clean, frozen stratified split) → `features.py` (row-wise features +
 ColumnTransformer inside a Pipeline) → `train.py` (5-fold stratified CV) → `tune.py`
 (Optuna + MLflow) → `experiments.py` (named experiments, tracked in MLflow) →
@@ -133,6 +154,34 @@ train OOF.
 
 Test results match CV closely (test AP is inside the train CI), so there is no sign of
 overfitting. No model changes were made after seeing these numbers.
+
+## Serving (Day 6)
+The final model (calibrated LightGBM on all training rows) is registered in MLflow as
+`churn@champion`, exported to a folder, and served by FastAPI in Docker.
+
+```bash
+make serve                          # register + export + docker compose up --build
+# or step by step:
+uv run python -m churn.register      # train final model, register churn@champion
+uv run python -m churn.export        # copy champion + serving.json to models/champion
+docker compose up --build            # API on http://localhost:8000 (docs at /docs)
+curl -X POST localhost:8000/predict -H "Content-Type: application/json" -d @tests/sample.json
+```
+
+Interactive docs at `/docs`:
+
+![API docs](docs/api_docs.png)
+
+Example response:
+```json
+{"churn_probability": 0.7359, "will_churn": true, "threshold": 0.06, "model_version": 3}
+```
+
+- **Strict schema:** missing fields, unknown categories, negative tenure or extra fields → 422.
+- **Threshold** comes from `serving.json`, saved next to the model, never hard-coded.
+- **No MLflow server in the container:** `models/` is mounted read-only (see ADR-003).
+- **Safe loading:** skops with an explicit list of trusted types (see ADR-004).
+- **Tests** train a tiny model on synthetic data, so CI needs no real model.
 
 ## Limitations
 - The business costs (KWD 240 / KWD 10) are assumptions, not measured values; the threshold
