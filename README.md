@@ -134,6 +134,28 @@ train OOF.
 Test results match CV closely (test AP is inside the train CI), so there is no sign of
 overfitting. No model changes were made after seeing these numbers.
 
+## Serving (Day 6)
+The final model (calibrated LightGBM on all training rows) is registered in MLflow as
+`churn@champion`, exported to a folder, and served by FastAPI in Docker.
+
+```bash
+uv run python -m churn.register      # train final model, register churn@champion
+uv run python -m churn.export        # copy champion + serving.json to models/champion
+docker compose up --build            # API on http://localhost:8000 (docs at /docs)
+curl -X POST localhost:8000/predict -H "Content-Type: application/json" -d @tests/sample.json
+```
+
+Example response:
+```json
+{"churn_probability": 0.7359, "will_churn": true, "threshold": 0.06, "model_version": 3}
+```
+
+- **Strict schema:** missing fields, unknown categories, negative tenure or extra fields → 422.
+- **Threshold** comes from `serving.json`, saved next to the model, never hard-coded.
+- **No MLflow server in the container:** `models/` is mounted read-only (see ADR-003).
+- **Safe loading:** skops with an explicit list of trusted types (see ADR-004).
+- **Tests** train a tiny model on synthetic data, so CI needs no real model.
+
 ## Limitations
 - The business costs (KWD 240 / KWD 10) are assumptions, not measured values; the threshold
   should be re-derived if they change.
